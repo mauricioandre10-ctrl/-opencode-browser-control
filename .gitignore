@@ -7,8 +7,9 @@
 .env.local
 .env.production
 .env.*.local
+.env.*.secret
 
-# Datos persistentes del contenedor (volúmenes)
+# Datos persistentes del contenedor (volúmenes locales)
 data/
 *.db
 *.sqlite
@@ -50,11 +51,17 @@ Thumbs.db
 # Docker
 .docker/
 docker-compose.override.yml
+docker-compose.*.yml
+!docker-compose.yml
+!docker-compose.*.example.yml
 
-# OS
+# OS / Seguridad
 *.pem
 *.key
 *.crt
+*.p12
+*.pfx
+*.cer
 
 # Testing
 coverage/
@@ -63,3 +70,14 @@ coverage/
 # Misc
 *.tgz
 *.tar.gz
+*.zip
+
+# Backup files
+*.bak
+*.backup
+*~
+
+# Temporary files
+tmp/
+temp/
+*.tmp

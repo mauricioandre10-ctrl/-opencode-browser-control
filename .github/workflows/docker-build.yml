@@ -1,0 +1,129 @@
+# .github/workflows/docker-build.yml
+# GitHub Actions: Build y push multi-arch a GHCR (GitHub Container Registry)
+# Se ejecuta en push a main y en tags (v*). Requiere habilitar "Read and write permissions" en Settings > Actions > General
+
+name: Build & Push Docker Image
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch: # Permite ejecución manual
+  schedule:
+    # Rebuild semanal para capturar actualizaciones de base (Ubuntu, Node, OpenCode, code-server)
+    - cron: '0 3 * * 0' # Domingos 03:00 UTC
+
+# Permisos necesarios para GHCR
+permissions:
+  contents: read
+  packages: write
+  attestations: write
+  id-token: write
+
+# Variables de entorno globales
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    # Solo push a registry en main/tags, no en PRs
+    if: github.event_name != 'pull_request'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata (tags, labels) for Docker
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+            type=sha,prefix=
+            type=raw,value=latest,enable={{is_default_branch}}
+          labels: |
+            org.opencontainers.image.title=OpenCode Browser Control
+            org.opencontainers.image.description=VS Code Web + OpenCode AI + Preview in one container
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.documentation=${{ github.server_url }}/${{ github.repository }}#readme
+            org.opencontainers.image.licenses=MIT
+            org.opencontainers.image.vendor=${{ github.actor }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          platforms: linux/amd64,linux/arm64
+          build-args: |
+            CONTAINER_UID=1000
+            CONTAINER_GID=1000
+            CONTAINER_USER=opencode
+            CONTAINER_HOME=/home/opencode
+            NODE_VERSION=22
+            UBUNTU_VERSION=22.04
+          provenance: true
+          sbom: true
+
+  # Job separado para PRs: solo build local, sin push
+  build-test:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image (local only, no push)
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: false
+          load: true
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:pr-${{ github.event.number }}
+          platforms: linux/amd64
+          build-args: |
+            CONTAINER_UID=1000
+            CONTAINER_GID=1000
+            CONTAINER_USER=opencode
+            CONTAINER_HOME=/home/opencode
+
+      - name: Test image starts correctly
+        run: |
+          docker run --rm -d \
+            --name test-opencode \
+            -e OPENCODE_SERVER_USERNAME=test \
+            -e OPENCODE_SERVER_PASSWORD=testpassword123 \
+            -e VSCODE_PASSWORD=testpassword456 \
+            -e ENABLE_OPENCODE=false \
+            -e ENABLE_VSCODE=false \
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:pr-${{ github.event.number }} \
+            sleep 30
+          sleep 5
+          docker logs test-opencode
+          docker stop test-opencode

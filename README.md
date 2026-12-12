@@ -1,11 +1,13 @@
 # 🚀 OpenCode Browser Control
 
-> **Tu entorno de desarrollo completo en la nube:** VS Code en el navegador + Asistente IA (OpenCode) + Preview en vivo, todo en un solo contenedor Docker.
+> **Tu entorno de desarrollo completo en la nube, 100% configurable:** VS Code en el navegador + Asistente IA (OpenCode) + Preview en vivo, todo en un solo contenedor Docker.
 
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker&logoColor=white)](https://docker.com)
 [![OpenCode](https://img.shields.io/badge/OpenCode-AI%20Assistant-6366F1)](https://opencode.ai)
 [![code-server](https://img.shields.io/badge/code--server-VS%20Code%20Web-007ACC?logo=visual-studio-code&logoColor=white)](https://github.com/coder/code-server)
 [![Dokploy](https://img.shields.io/badge/Dokploy-Deploy-FF6B35)](https://dokploy.com)
+[![Coolify](https://img.shields.io/badge/Coolify-Compatible-0D9488)](https://coolify.io)
+[![Portainer](https://img.shields.io/badge/Portainer-Compatible-13BEF9)](https://portainer.io)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 ---
@@ -16,9 +18,10 @@
 - [Arquitectura](#-arquitectura)
 - [Requisitos Previos](#-requisitos-previos)
 - [Inicio Rápido (Local)](#-inicio-rápido-local)
-- [Despliegue en Producción con Dokploy](#-despliegue-en-producción-con-dokploy)
-- [Variables de Entorno](#-variables-de-entorno)
-- [Configuración de Next.js / Vite para Preview](#-configuración-de-nextjs--vite-para-preview)
+- [Despliegue en Producción](#-despliegue-en-producción)
+- [Variables de Entorno (Configuración Completa)](#-variables-de-entorno-configuración-completa)
+- [Volúmenes y Persistencia](#-volúmenes-y-persistencia)
+- [Configuración de tu App para Preview (Hot Reload)](#-configuración-de-tu-app-para-preview-hot-reload)
 - [Estructura del Proyecto](#-estructura-del-proyecto)
 - [Troubleshooting](#-troubleshooting)
 - [Seguridad](#-seguridad)
@@ -29,61 +32,63 @@
 
 ## 🎯 ¿Qué es esto?
 
-**OpenCode Browser Control** es una imagen Docker todo-en-uno que te da:
+**OpenCode Browser Control** es una imagen Docker todo-en-uno, **totalmente configurable via variables de entorno**, que te da:
 
-| Servicio | Puerto | Descripción |
-|----------|--------|-------------|
-| **OpenCode Server** | 4096 | API de IA para generar/editar código, chatear con tu codebase |
-| **code-server** | 8080 | VS Code completo corriendo en tu navegador |
-| **Preview** | 3000 | Tu app (Next.js, Vite, Astro, etc.) en vivo con Hot Reload |
+| Servicio | Puerto por defecto | Variable de entorno | Descripción |
+|----------|-------------------|---------------------|-------------|
+| **OpenCode Server** | 4096 | `OPENCODE_PORT` | API de IA para generar/editar código, chatear con tu codebase |
+| **code-server** | 8080 | `VSCODE_PORT` | VS Code completo corriendo en tu navegador |
+| **Preview** | 3000 | `PREVIEW_PORT` | Tu app (Next.js, Vite, Astro, React, Vue, etc.) en vivo con Hot Reload |
 
 **¿Por qué usarlo?**
-- 🌐 **Desarrolla desde cualquier dispositivo** (tablet, Chromebook, PC ajena)
-- ☁️ **Entorno persistente 24/7** en tu VPS/servidor
+- 🌐 **Desarrolla desde cualquier dispositivo** (tablet, Chromebook, PC ajena, móvil)
+- ☁️ **Entorno persistente 24/7** en tu VPS/servidor/NAS
 - 🤖 **IA integrada** (OpenCode) sin salir del editor
 - ⚡ **Preview instantáneo** con Hot Reload real
 - 🔒 **Tus datos, tu servidor** - nada en la nube de terceros
-- 💰 **Más barato que Codespaces** - solo pagas tu VPS
+- 💰 **Más barato que Codespaces** - solo pagas tu infraestructura
+- ⚙️ **100% configurable** - puertos, usuarios, volúmenes, todo via `.env`
+- 🔧 **Compatible con cualquier orquestador** - Dokploy, Coolify, Portainer, Kubernetes, Docker Swarm, Nomad, ECS...
 
 ---
 
 ## 🏗️ Arquitectura
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                    CONTENEDOR DOCKER                        │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐       │
-│  │  OpenCode    │  │ code-server  │  │  Tu App      │       │
-│  │  Server      │  │  (VS Code)   │  │  (Next.js,   │       │
-│  │  :4096       │  │  :8080       │  │   Vite, etc) │       │
-│  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘       │
-│         │                 │                 │                │
-│         └─────────────────┼─────────────────┘                │
-│                           ▼                                  │
-│              ┌────────────────────────┐                      │
-│              │      supervisord       │                      │
-│              │   (Gestor de procesos) │                      │
-│              └───────────┬────────────┘                      │
-│                          │                                    │
-│              ┌──────────▼──────────┐                          │
-│              │  VOLUMEN PERSISTENTE │                          │
-│              │  /home/opencode      │                          │
-│              │  - Proyectos         │                          │
-│              │  - Config VS Code    │                          │
-│              │  - Extensiones       │                          │
-│              │  - Chats OpenCode    │                          │
-│              └──────────────────────┘                          │
-└─────────────────────────────────────────────────────────────┘
-                           │
-              ┌────────────┼────────────┐
-              ▼            ▼            ▼
-         ┌────────┐  ┌──────────┐ ┌──────────┐
-         │OpenCode│  │  VS Code │ │ Preview  │
-         │ Client │  │  Web UI  │ │  App     │
-         └────────┘  └──────────┘ └──────────┘
+┌─────────────────────────────────────────────────────────────────────┐
+│                         CONTENEDOR DOCKER                           │
+│  ┌──────────────────┐  ┌──────────────────┐  ┌──────────────────┐   │
+│  │  OpenCode Server │  │   code-server    │  │   Tu App         │   │
+│  │  (API IA)        │  │   (VS Code Web)  │  │   (Next.js,      │   │
+│  │  Puerto: $OPENCODE_PORT │  │  Puerto: $VSCODE_PORT │  │   Vite, Astro,   │   │
+│  └────────┬─────────┘  └────────┬─────────┘  │   etc.)          │   │
+│           │                     │            │  Puerto: $PREVIEW_PORT │   │
+│           └─────────────────────┼────────────┘                    │   │
+│                                 ▼                                 │   │
+│                  ┌────────────────────────┐                       │   │
+│                  │       supervisord      │                       │   │
+│                  │  (Gestor de procesos)  │                       │   │
+│                  └───────────┬────────────┘                       │   │
+│                              │                                    │   │
+│                  ┌──────────▼──────────┐                          │   │
+│                  │   VOLUMEN PERSISTENTE│                          │   │
+│                  │   $CONTAINER_HOME   │                          │   │
+│                  │  - Proyectos        │                          │   │
+│                  │  - Config VS Code   │                          │   │
+│                  │  - Extensiones      │                          │   │
+│                  │  - Chats OpenCode   │                          │   │
+│                  └─────────────────────┘                          │   │
+└─────────────────────────────────────────────────────────────────────┘
+                                 │
+                    ┌────────────┼────────────┐
+                    ▼            ▼            ▼
+              ┌──────────┐ ┌──────────┐ ┌──────────┐
+              │ OpenCode │ │ VS Code  │ │ Preview  │
+              │ Client   │ │ Web UI   │ │ App      │
+              └──────────┘ └──────────┘ └──────────┘
 ```
 
-**Persistencia total:** Solo necesitas un volumen Docker montado en `/home/opencode`. Tus proyectos, extensiones de VS Code, configuración y el historial de chats de OpenCode sobreviven a reinicios, actualizaciones y redeploys.
+**Persistencia total:** Solo necesitas un volumen Docker montado en `$CONTAINER_HOME` (por defecto `/home/opencode`). Tus proyectos, extensiones de VS Code, configuración y el historial de chats de OpenCode sobreviven a reinicios, actualizaciones y redeploys.
 
 ---
 
@@ -95,13 +100,16 @@
 - **Git** para clonar el repo
 - (Opcional) **Make** para usar los comandos del Makefile
 
-### Para Producción (Dokploy)
-- **VPS/Cloud Server** (mín. 2 GB RAM, 2 vCPU, 20 GB disco)
+### Para Producción (Cualquier orquestador)
+- **Servidor/VPS/NAS** (mín. 2 GB RAM, 2 vCPU, 20 GB disco)
   - Recomendado: 4 GB RAM, 4 vCPU para proyectos medianos
 - **Dominio propio** con acceso a DNS (para SSL automático)
-- **Dokploy** instalado en tu servidor
-  - `curl -sSL https://dokploy.com/install.sh | sh`
-- **GitHub/GitLab/Bitbucket** para conectar el repositorio
+- **Orquestador** de tu elección:
+  - [Dokploy](https://dokploy.com) (recomendado, tipo Heroku self-hosted)
+  - [Coolify](https://coolify.io) (alternativa open source)
+  - [Portainer](https://portainer.io) (gestión Docker visual)
+  - Kubernetes / Docker Swarm / Nomad / ECS / etc.
+- **GitHub/GitLab/Bitbucket/Gitea** para conectar el repositorio
 
 ---
 
@@ -109,155 +117,263 @@
 
 ### 1. Clona el repositorio
 ```bash
-git clone https://github.com/mauricioandre10-ctrl/opencode-browser-control.git
+git clone https://github.com/TU_USUARIO/opencode-browser-control.git
 cd opencode-browser-control
 ```
 
-### 2. Copia y configura las variables de entorno
+### 2. Configura tus variables de entorno
 ```bash
+# Copia la plantilla
 cp .env.example .env
-# Edita .env con TUS valores reales (ver sección Variables de Entorno)
+
+# Edita con TUS valores (OBLIGATORIO: passwords seguros)
 nano .env
+# O usa tu editor favorito: code .env, vim .env, etc.
 ```
+
+> **⚠️ IMPORTANTE:** Genera passwords seguros únicos:
+> ```bash
+> # En terminal (Linux/macOS/WSL):
+> openssl rand -base64 32
+> # Copia la salida a OPENCODE_SERVER_PASSWORD y VSCODE_PASSWORD (VALORES DIFERENTES)
+> ```
 
 ### 3. Construye y levanta el stack
 ```bash
-docker compose up -d --build
+# Con Make (recomendado)
+make up
+
+# O directamente con Docker Compose
+docker compose --env-file .env up -d --build
 ```
 
 ### 4. Accede a los servicios
 | Servicio | URL Local | Credenciales |
 |----------|-----------|--------------|
-| **VS Code Web** | http://localhost:8080 | Password: `$VSCODE_PASSWORD` |
-| **OpenCode API** | http://localhost:4096 | User: `$OPENCODE_SERVER_USERNAME` / Pass: `$OPENCODE_SERVER_PASSWORD` |
+| **VS Code Web** | http://localhost:8080 | Password: valor de `VSCODE_PASSWORD` |
+| **OpenCode API** | http://localhost:4096 | User: `OPENCODE_SERVER_USERNAME` / Pass: `OPENCODE_SERVER_PASSWORD` |
 | **Preview App** | http://localhost:3000 | (Tu app corriendo en VS Code) |
 
+> Los puertos son configurables via `OPENCODE_PORT`, `VSCODE_PORT`, `PREVIEW_PORT` en `.env`
+
 ### 5. Empieza a desarrollar
-1. Abre **VS Code Web** en `localhost:8080`
+1. Abre **VS Code Web** en `localhost:VSCODE_PORT`
 2. Abre una terminal (`Ctrl+\``)
 3. Clona tu proyecto o crea uno nuevo en `~/projects`
-4. Ejecuta `npm run dev` (o `pnpm dev`, `yarn dev`)
-5. Abre **Preview** en `localhost:3000` → ¡Hot Reload funcionando!
+4. Ejecuta `npm run dev` (o `pnpm dev`, `yarn dev`, `bun dev`)
+5. Abre **Preview** en `localhost:PREVIEW_PORT` → ¡Hot Reload funcionando!
 
 ---
 
-## 🚀 Despliegue en Producción con Dokploy
+## 🚀 Despliegue en Producción
 
-> **Recomendado:** Usa Dokploy para gestión de SSL, dominios, volúmenes y actualizaciones automáticas.
+Este proyecto funciona con **cualquier orquestador Docker**. Elige el tuyo:
 
-### Paso 1: Prepara tu repositorio en GitHub
+### Opción A: Dokploy (Recomendado - más fácil)
+
+1. **Prepara tu repo en GitHub/GitLab:**
+   ```bash
+   git init
+   git add .
+   git commit -m "feat: initial commit"
+   git branch -M main
+   git remote add origin https://github.com/TU_USUARIO/TU_REPO.git
+   git push -u origin main
+   ```
+
+2. **En Dokploy Dashboard:**
+   - **Services** → **Create Service** → **Docker Image** (Build from repository)
+   - Conecta tu Git → Selecciona el repo → Branch `main`
+   - **Build Context:** `/` (raíz) | **Dockerfile:** `Dockerfile` (auto)
+
+3. **Variables de Entorno** (pestaña Environment):
+   | Variable | Valor | Nota |
+   |----------|-------|------|
+   | `OPENCODE_SERVER_USERNAME` | `tu_usuario` | Tu usuario |
+   | `OPENCODE_SERVER_PASSWORD` | `password_seguro_generado` | `openssl rand -base64 32` |
+   | `VSCODE_PASSWORD` | `otro_password_seguro` | **DIFERENTE al anterior** |
+   | `CONTAINER_UID` | `1000` | `id -u` en tu servidor |
+   | `CONTAINER_GID` | `1000` | `id -g` en tu servidor |
+   | `TZ` | `Europe/Madrid` | Tu zona horaria |
+
+4. **Volumen Persistente:**
+   - **Volumes** → **Create Volume** → Name: `opencode-data` (o el valor de `DOCKER_VOLUME_NAME`)
+   - En el Service → **Volumes** → Add: Source `opencode-data` → Target `/home/opencode` (o `$CONTAINER_HOME`)
+
+5. **Dominios (Ingress):**
+   | Dominio | Puerto | Servicio |
+   |---------|--------|----------|
+   | `opencode.tudominio.com` | `OPENCODE_PORT` (4096) | OpenCode Server |
+   | `vscode.tudominio.com` | `VSCODE_PORT` (8080) | code-server |
+   | `preview.tudominio.com` | `PREVIEW_PORT` (3000) | Tu App |
+
+   Dokploy configura **SSL automático (Let's Encrypt)**.
+
+6. **Deploy** → **Deploy Now** → ¡Listo!
+
+### Opción B: Coolify
+
+1. En Coolify: **New Resource** → **Docker Compose** o **Docker Image**
+2. Conecta tu repo Git
+3. En **Environment Variables**: añade las mismas variables que arriba
+4. En **Volumes**: crea volume `opencode-data` → mount path `/home/opencode`
+5. En **Ports**: expón los 3 puertos y configura dominios en **Domains**
+6. **Deploy**
+
+### Opción C: Portainer
+
+1. **Stacks** → **Add Stack** → **Web editor** o **Repository**
+2. Pega el contenido de `docker-compose.yml` (o apunta a tu repo)
+3. En **Environment variables**: carga tu `.env` o añade variables una a una
+4. **Deploy the stack**
+
+### Opción D: Kubernetes / Docker Swarm / Nomad
+
+Convierte el `docker-compose.yml` a manifests de tu orquestador:
+- **Kompose:** `kompose convert -f docker-compose.yml`
+- **Docker Swarm:** `docker stack deploy -c docker-compose.yml opencode`
+- Adapta variables, volúmenes (PVC), ingress según tu plataforma.
+
+### Opción E: Docker Compose en VPS (Simple)
 
 ```bash
-# En tu máquina local
+# En tu servidor
+git clone https://github.com/TU_USUARIO/opencode-browser-control.git
 cd opencode-browser-control
-git init
-git add .
-git commit -m "feat: initial commit - OpenCode Browser Control stack"
-git branch -M main
-git remote add origin https://github.com/mauricioandre10-ctrl/TU_REPO.git
-git push -u origin main
+cp .env.example .env
+nano .env  # Configura TUS valores
+docker compose --env-file .env up -d --build
+
+# Configura reverse proxy (Nginx, Caddy, Traefik) apuntando a los 3 puertos
+# Con SSL (Let's Encrypt recomendado)
 ```
-
-### Paso 2: En Dokploy, crea un nuevo servicio
-
-1. **Dashboard Dokploy** → **Services** → **Create Service**
-2. **Tipo:** `Docker Image` (Build from repository)
-3. **Repositorio:** Conecta tu GitHub → Selecciona `opencode-browser-control`
-4. **Branch:** `main`
-5. **Build Context:** `/` (raíz del repo)
-6. **Dockerfile:** `Dockerfile` (auto-detectado)
-
-### Paso 3: Configura Variables de Entorno
-
-En la pestaña **Environment Variables** del servicio, añade:
-
-| Variable | Valor | Descripción |
-|----------|-------|-------------|
-| `OPENCODE_SERVER_USERNAME` | `tu_usuario` | Usuario para OpenCode API |
-| `OPENCODE_SERVER_PASSWORD` | `password_seguro_123!` | **Genera uno seguro:** `openssl rand -base64 32` |
-| `VSCODE_PASSWORD` | `otro_password_seguro_456!` | **DIFERENTE al anterior** |
-| `TZ` | `Europe/Madrid` | Tu zona horaria |
-
-> ⚠️ **NUNCA** uses los valores de `.env.example` en producción. Son solo ejemplos.
-
-### Paso 4: Crea Volumen Persistente
-
-1. **Volumes** → **Create Volume**
-2. **Name:** `opencode-home`
-3. En el servicio → **Volumes** → **Add Volume**
-   - **Source:** `opencode-home` (el volume creado)
-   - **Target:** `/home/opencode`
-
-### Paso 5: Configura Dominios (Ingress)
-
-En el servicio → **Domains** → **Add Domain** (x3):
-
-| Dominio | Puerto | Servicio |
-|---------|--------|----------|
-| `opencode.tudominio.com` | 4096 | OpenCode Server |
-| `vscode.tudominio.com` | 8080 | code-server (VS Code) |
-| `preview.tudominio.com` | 3000 | Preview de tu app |
-
-Dokploy configurará **SSL automático (Let's Encrypt)** y redirección HTTP→HTTPS.
-
-### Paso 6: Despliega
-
-1. **Deploy** → **Deploy Now**
-2. Espera a que termine el build (primer deploy: ~3-5 min)
-3. ¡Listo! Accede a tus dominios configurados.
-
-### Actualizaciones Automáticas
-
-Dokploy puede hacer **auto-deploy** en cada push a `main`:
-- Service → **Settings** → **Auto Deploy** → **Enabled**
-- O configura un **Webhook** en GitHub → Settings → Webhooks → Add webhook → URL de Dokploy
 
 ---
 
-## 🔐 Variables de Entorno
+## 🔐 Variables de Entorno (Configuración Completa)
+
+**TODA la configuración se hace via variables de entorno. No toques el código.**
 
 ### Obligatorias (Producción)
 
-| Variable | Descripción | Ejemplo Seguro |
-|----------|-------------|----------------|
-| `OPENCODE_SERVER_USERNAME` | Usuario API OpenCode | `miusuario` |
-| `OPENCODE_SERVER_PASSWORD` | Password API OpenCode (mín 16 chars) | `K9#mP2$xL5@vB8!w` |
-| `VSCODE_PASSWORD` | Password VS Code Web + sudo (mín 16 chars) | `Q4$nR7&zT1*eY3@u` |
+| Variable | Descripción | Ejemplo | Generación |
+|----------|-------------|---------|------------|
+| `OPENCODE_SERVER_USERNAME` | Usuario API OpenCode | `miusuario` | Tu elección |
+| `OPENCODE_SERVER_PASSWORD` | Password API OpenCode (mín 16 chars) | `K9#mP2$xL5@vB8!w` | `openssl rand -base64 32` |
+| `VSCODE_PASSWORD` | Password VS Code Web + sudo (mín 16 chars) | `Q4$nR7&zT1*eY3@u` | `openssl rand -base64 32` **(DIFERENTE)** |
 
-### Opcionales
+### Configuración de Puertos
+
+| Variable | Default | Descripción |
+|----------|---------|-------------|
+| `OPENCODE_PORT` | `4096` | Puerto OpenCode Server |
+| `VSCODE_PORT` | `8080` | Puerto code-server (VS Code Web) |
+| `PREVIEW_PORT` | `3000` | Puerto Preview App |
+
+> **Importante:** Si cambias estos puertos, también actualízalos en:
+> - Tu reverse proxy / ingress (Dokploy, Traefik, Nginx, etc.)
+> - `allowedDevOrigins` / `allowedHosts` de tu app (ver sección abajo)
+
+### Configuración de Usuario y Permisos (Crítico para volúmenes)
+
+| Variable | Default | Descripción |
+|----------|---------|-------------|
+| `CONTAINER_UID` | `1000` | UID del usuario en el contenedor. **Debe coincidir con tu usuario en el host** (`id -u`) para que los archivos en el volumen tengan permisos correctos. |
+| `CONTAINER_GID` | `1000` | GID del grupo (`id -g` en host) |
+| `CONTAINER_USER` | `opencode` | Nombre de usuario (no cambiar salvo necesidad) |
+| `CONTAINER_HOME` | `/home/opencode` | Directorio home (donde se monta el volumen) |
+
+### Configuración de Volúmenes
+
+| Variable | Default | Descripción |
+|----------|---------|-------------|
+| `DOCKER_VOLUME_NAME` | `opencode-data` | **Nombre del volumen Docker** (para Dokploy, Coolify, Portainer, Swarm, K8s PVC). Pónle el nombre que quieras. |
+| `HOST_VOLUME_PATH` | `./data/opencode-data` | Ruta local para bind mount (SOLO desarrollo local con docker-compose). En producción NO se usa. |
+
+### Configuración de Dominios (Solo referencia para docs/reverse proxy)
+
+| Variable | Default | Descripción |
+|----------|---------|-------------|
+| `BASE_DOMAIN` | `ejemplo.com` | Tu dominio base |
+| `OPENCODE_DOMAIN` | `opencode.ejemplo.com` | Subdominio OpenCode |
+| `VSCODE_DOMAIN` | `vscode.ejemplo.com` | Subdominio VS Code |
+| `PREVIEW_DOMAIN` | `preview.ejemplo.com` | Subdominio Preview |
+
+### Opcionales Avanzadas
 
 | Variable | Default | Descripción |
 |----------|---------|-------------|
 | `TZ` | `UTC` | Zona horaria (ej. `Europe/Madrid`, `America/Mexico_City`) |
-| `BASE_DOMAIN` | - | Dominio base para referencia en docs |
-
-### Cómo generar passwords seguros
-
-```bash
-# Linux/macOS - 32 chars, base64
-openssl rand -base64 32
-
-# Linux/macOS - alfanumérico + símbolos, 32 chars
-tr -dc 'A-Za-z0-9!@#$%^&*()_+' < /dev/urandom | head -c 32; echo
-
-# Windows PowerShell
-[System.Web.Security.Membership]::GeneratePassword(32, 4)
-
-# Verificar entropía (debe ser > 128 bits)
-# https://bitwarden.com/password-generator/
-```
-
-> 📝 Ver `.env.example` para documentación completa de todas las variables.
+| `ENABLE_OPENCODE` | `true` | `true/false` para habilitar/deshabilitar OpenCode |
+| `ENABLE_VSCODE` | `true` | `true/false` para habilitar/deshabilitar VS Code |
+| `MEMORY_LIMIT` | - | Límite memoria (solo docker-compose local) |
+| `CPU_LIMIT` | - | Límite CPU (solo docker-compose local) |
 
 ---
 
-## ⚙️ Configuración de Next.js / Vite para Preview
+## 💾 Volúmenes y Persistencia
 
-Para que el **Hot Reload** funcione desde VS Code Web → Preview, tu app debe permitir el origen del preview.
+### Concepto clave
+
+**Un solo volumen** montado en `$CONTAINER_HOME` (por defecto `/home/opencode`) guarda TODO:
+
+```
+$CONTAINER_HOME/
+├── projects/              # Tus proyectos clonado/creados aquí
+│   ├── mi-app-nextjs/
+│   ├── mi-api-go/
+│   └── ...
+├── .config/
+│   ├── code-server/       # Config, settings, keybindings de VS Code
+│   │   ├── config.yaml
+│   │   └── User/
+│   │       ├── settings.json
+│   │       └── keybindings.json
+│   └── opencode/          # Config y chats de OpenCode
+│       └── config.json
+├── .local/share/
+│   └── code-server/       # Extensiones de VS Code instaladas
+│       └── extensions/
+├── .cache/                # Caches varias
+└── .bashrc                # Config shell (password sudo, etc.)
+```
+
+### Nombre del volumen: **TÚ ELIGES**
+
+La variable `DOCKER_VOLUME_NAME` (default: `opencode-data`) define el nombre del volumen Docker.
+
+**En cada plataforma:**
+
+| Plataforma | Cómo configurar |
+|------------|-----------------|
+| **Dokploy** | Volumes → Create → Name: `tu-nombre-elegido` → Service → Volumes → Source: `tu-nombre-elegido` → Target: `/home/opencode` |
+| **Coolify** | Volumes → New → Name: `tu-nombre-elegido` → Mount Path: `/home/opencode` |
+| **Portainer** | Volumes → Add → Name: `tu-nombre-elegido` → Stack → Volumes → `tu-nombre-elegido:/home/opencode` |
+| **Kubernetes** | `PersistentVolumeClaim` con nombre `tu-nombre-elegido` → `volumeMounts.mountPath: /home/opencode` |
+| **Docker Swarm** | `docker volume create tu-nombre-elegido` → `volumes: - tu-nombre-elegido:/home/opencode` |
+| **Docker Compose (local)** | Se usa `HOST_VOLUME_PATH` (bind mount), pero puedes usar volumen nombrado descomentando la sección `volumes:` al final del `docker-compose.yml` |
+
+> 💡 **Tip:** Usa nombres descriptivos como `opencode-proyectos`, `dev-env-data`, `mi-equipo-opencode`, etc. Lo que quieras.
+
+### Backup del volumen
+
+```bash
+# Docker Compose local
+docker run --rm -v opencode-data:/data -v $(pwd)/backups:/backup alpine tar czf /backup/opencode-backup-$(date +%Y%m%d).tar.gz -C /data .
+
+# Dokploy/Coolify/Portainer: usa su UI de backups/snapshots
+# Kubernetes: Velero, Kasten, o snapshot del PVC
+```
+
+---
+
+## ⚙️ Configuración de tu App para Preview (Hot Reload)
+
+Para que el **Hot Reload** funcione desde VS Code Web → Preview, tu app debe permitir el origen del preview (políticas CORS/CSRF/WebSocket).
 
 ### Next.js (v14+)
 
-Crea/edita `next.config.js` en **TU PROYECTO** (no en este repo):
+En `next.config.js` de **TU PROYECTO** (no en este repo):
 
 ```javascript
 // next.config.js
@@ -265,7 +381,7 @@ Crea/edita `next.config.js` en **TU PROYECTO** (no en este repo):
 const nextConfig = {
   // IMPORTANTE: Permitir tu dominio de preview para Hot Reload
   allowedDevOrigins: [
-    'preview.tudominio.com',    // Tu dominio real en Dokploy
+    'preview.tudominio.com',    // Tu dominio real en producción
     'localhost:3000',           // Desarrollo local
     '127.0.0.1:3000',
     // Añade más si usas preview-staging, preview-feature, etc.
@@ -286,7 +402,7 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   server: {
     host: true,        // Escuchar en 0.0.0.0 (necesario en Docker)
-    port: 3000,
+    port: 3000,        // Debe coincidir con PREVIEW_PORT
     hmr: {
       host: 'preview.tudominio.com',  // Tu dominio de preview
       protocol: 'wss',              // WebSocket seguro (HTTPS)
@@ -310,7 +426,7 @@ En `astro.config.mjs` de **TU PROYECTO**:
 import { defineConfig } from 'astro/config';
 
 export default defineConfig({
-  devToolbar: { enabled: false }, // Opcional: quita toolbar en preview
+  devToolbar: { enabled: false },
   server: {
     host: true,
     port: 3000,
@@ -319,9 +435,75 @@ export default defineConfig({
 });
 ```
 
+### Remix / React Router v7
+
+En `vite.config.ts` (Remix usa Vite):
+
+```typescript
+// vite.config.ts
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  server: {
+    host: true,
+    port: 3000,
+    hmr: {
+      host: 'preview.tudominio.com',
+      protocol: 'wss',
+      clientPort: 443,
+    },
+    allowedHosts: ['preview.tudominio.com', 'localhost'],
+  },
+});
+```
+
+### SvelteKit
+
+En `vite.config.ts`:
+
+```typescript
+// vite.config.ts
+import { defineConfig } from 'vite';
+import { sveltekit } from '@sveltejs/kit/vite';
+
+export default defineConfig({
+  plugins: [sveltekit()],
+  server: {
+    host: true,
+    port: 3000,
+    allowedHosts: ['preview.tudominio.com', 'localhost'],
+    hmr: {
+      host: 'preview.tudominio.com',
+      protocol: 'wss',
+      clientPort: 443,
+    },
+  },
+});
+```
+
+### Genérico (cualquier framework con Vite)
+
+```typescript
+// vite.config.ts
+export default defineConfig({
+  server: {
+    host: true,
+    port: process.env.PORT || 3000,
+    allowedHosts: true,  // Permite todos (menos seguro pero fácil)
+    // O específico:
+    // allowedHosts: ['preview.tudominio.com', 'localhost'],
+    hmr: {
+      host: 'preview.tudominio.com',
+      protocol: 'wss',
+      clientPort: 443,
+    },
+  },
+});
+```
+
 ### ¿Por qué es necesario?
 
-Sin `allowedDevOrigins` (Next.js) o `allowedHosts` + `hmr.host` (Vite), el navegador bloquea la conexión WebSocket de Hot Reload por políticas **CORS/CSRF** al detectar que el origen (VS Code Web en `vscode.tudominio.com`) difiere del preview (`preview.tudominio.com`).
+Sin esta configuración, el navegador bloquea la conexión WebSocket de Hot Reload al detectar que el origen (VS Code Web en `vscode.tudominio.com`) difiere del preview (`preview.tudominio.com`).
 
 ---
 
@@ -329,25 +511,31 @@ Sin `allowedDevOrigins` (Next.js) o `allowedHosts` + `hmr.host` (Vite), el naveg
 
 ```
 opencode-browser-control/
-├── Dockerfile                    # Imagen base Ubuntu 22.04 + Node 22 + OpenCode + code-server
-├── supervisord.conf              # Configuración de supervisord (gestor de procesos)
-├── entrypoint.sh                 # Script de inicio del contenedor
-├── docker-compose.yml            # Para desarrollo local (NO producción)
-├── .env.example                  # Plantilla de variables de entorno (SIN secretos reales)
-├── .gitignore                    # Archivos a ignorar en Git
+├── Dockerfile                    # Multi-stage: base → tools → final (configurable via build args)
+├── supervisord.conf              # Config supervisord (lee puertos/users de ENV)
+├── entrypoint.sh                 # Script inicio (configura todo desde ENV)
+├── docker-compose.yml            # Orquestación local (lee TODO de .env)
+├── .env.example                  # Plantilla DOCUMENTADA de variables (SIN secretos reales)
+├── .gitignore                    # Excluye .env, data/, logs, node_modules, etc.
 ├── next.config.js.example        # Ejemplo config Next.js para preview
+├── vite.config.ts.example        # Ejemplo config Vite para preview
+├── Makefile                      # Comandos: make up, down, logs, generate-passwords...
 ├── README.md                     # Esta documentación
-└── LICENSE                       # Licencia MIT
+├── LICENSE                       # Licencia MIT
+└── .github/
+    └── workflows/
+        └── docker-build.yml      # (Opcional) CI para build y push a GHCR/Docker Hub
 ```
 
 ### Archivos clave explicados
 
 | Archivo | Propósito |
 |---------|-----------|
-| `Dockerfile` | Define la imagen: Ubuntu base, instala Node.js 22, OpenCode, code-server, crea usuario `opencode`, configura supervisord |
-| `supervisord.conf` | Mantiene vivos `opencode server` (puerto 4096) y `code-server` (puerto 8080) con restart automático |
-| `entrypoint.sh` | Se ejecuta al iniciar: configura passwords desde ENV, crea directorios, lanza supervisord |
-| `docker-compose.yml` | Orquestación local con bind mounts para desarrollo rápido |
+| `Dockerfile` | Multi-stage build. Build args: `CONTAINER_UID`, `CONTAINER_GID`, `CONTAINER_USER`, `CONTAINER_HOME`, `NODE_VERSION`, `UBUNTU_VERSION`. Crea usuario con UID/GID exactos para permisos perfectos en volúmenes. |
+| `supervisord.conf` | Gestor de procesos. Usa `%(ENV_VAR)s` para leer puertos, users, flags enable/disable desde variables de entorno. |
+| `entrypoint.sh` | Se ejecuta al iniciar. Configura passwords, code-server config.yaml, OpenCode config.json, zona horaria, permisos, verifica binarios, lanza supervisord. |
+| `docker-compose.yml` | Orquestación local. Pasa TODAS las variables de `.env` al contenedor y como build args. Mapea usuario host→contenedor. Volumen configurable. |
+| `.env.example` | **Documentación viva** de cada variable. Copia a `.env` y edita. |
 
 ---
 
@@ -358,15 +546,17 @@ opencode-browser-control/
 | Causa | Solución |
 |-------|----------|
 | `npm run dev` no está corriendo | En VS Code Web: terminal → `cd projects/tu-proyecto` → `npm run dev` |
-| Dominio preview no en Dokploy | Añade `preview.tudominio.com` → Puerto 3000 en Domains del servicio |
-| `allowedDevOrigins` faltante | Añade tu dominio en `next.config.js` de TU proyecto (ver sección arriba) |
-| Puerto 3000 ocupado | Cambia puerto en `docker-compose.yml` y configura Dokploy al nuevo puerto |
+| Dominio preview no configurado en reverse proxy | Añade `preview.tudominio.com` → Puerto `PREVIEW_PORT` en tu ingress |
+| `allowedDevOrigins` / `allowedHosts` faltante | Configura en tu app (ver sección "Configuración de tu App para Preview") |
+| Puerto `PREVIEW_PORT` ocupado | Cambia `PREVIEW_PORT` en `.env` y actualiza reverse proxy + app config |
+| Firewall bloquea puertos | Abre puertos en cloud provider / VPS / router |
 
-### VS Code Web pide password pero no funciona
+### VS Code Web pide password pero no funciona / "Connection refused"
 
-1. Verifica que `VSCODE_PASSWORD` esté definido en variables de entorno del servicio Dokploy
-2. Revisa logs: `docker logs <container> | grep code-server`
-3. Reinicia el servicio en Dokploy tras cambiar variables
+1. Verifica que `VSCODE_PASSWORD` esté definido en variables de entorno
+2. Revisa logs: `docker logs <container> | grep -i code-server`
+3. Reinicia el servicio tras cambiar variables
+4. Verifica que el puerto `VSCODE_PORT` coincida en reverse proxy
 
 ### OpenCode Server no responde / 401 Unauthorized
 
@@ -374,24 +564,43 @@ opencode-browser-control/
 2. En VS Code Web, configura la extensión OpenCode con esas credenciales
 3. Prueba API directo: `curl -u user:pass https://opencode.tudominio.com/health`
 
-### Permisos de archivos en proyectos
+### Permisos de archivos en proyectos (muy común)
 
 ```bash
-# Si tienes problemas de permisos al editar archivos desde VS Code Web:
-# En la terminal de VS Code Web:
+# Síntoma: "Permission denied" al guardar archivos en VS Code Web
+# Causa: UID/GID del contenedor no coincide con tu usuario en el host
+
+# Solución 1: Configura CONTAINER_UID y CONTAINER_GID correctamente en .env
+# En tu host (Linux/macOS/WSL):
+id -u  # → pon este valor en CONTAINER_UID
+id -g  # → pon este valor en CONTAINER_GID
+
+# Solución 2: Fix rápido dentro del contenedor (temporal)
+# En terminal de VS Code Web:
 sudo chown -R opencode:opencode /home/opencode/projects
 ```
 
-### Ver logs en producción (Dokploy)
+### Ver logs en producción
 
-- Dokploy Dashboard → Service → **Logs**
-- O en servidor: `docker logs -f <service-name>`
+- **Dokploy:** Service → **Logs**
+- **Coolify:** Service → **Logs**
+- **Portainer:** Containers → Logs
+- **Docker Compose:** `docker compose logs -f`
+- **Kubernetes:** `kubectl logs -f deployment/opencode-browser-control`
 
 ### Healthcheck falla
 
-El healthcheck verifica `http://localhost:4096/health`. Si falla:
+El healthcheck verifica `http://localhost:OPENCODE_PORT/health`. Si falla:
 1. OpenCode Server no inició → Revisa logs de `opencode` en supervisord
-2. Puerto 4096 no expuesto → Verifica `EXPOSE 4096` en Dockerfile y puertos en Dokploy
+2. Puerto `OPENCODE_PORT` no expuesto → Verifica `EXPOSE` en Dockerfile y puertos en orquestador
+3. Variable `ENABLE_OPENCODE=false` → Cámbiala a `true`
+
+### Cambiar puertos después de desplegar
+
+1. Actualiza `.env` / variables de entorno en tu orquestador
+2. Actualiza reverse proxy / ingress con nuevos puertos
+3. Actualiza `allowedDevOrigins` / `allowedHosts` en tu app si cambias `PREVIEW_PORT`
+4. Redeploy / reinicia el servicio
 
 ---
 
@@ -399,29 +608,33 @@ El healthcheck verifica `http://localhost:4096/health`. Si falla:
 
 ### Buenas prácticas implementadas
 
-- ✅ **Usuario no-root** (`opencode` UID 1000) dentro del contenedor
-- ✅ **Passwords via variables de entorno** (nunca hardcodeados)
-- ✅ **SSL/TLS automático** via Dokploy (Let's Encrypt)
-- ✅ **Autenticación obligatoria** en code-server y OpenCode Server
-- ✅ **Volúmenes aislados** por servicio/usuario
-- ✅ **Supervisord** sin privilegios root
+- ✅ **Usuario no-root** con UID/GID configurable (`CONTAINER_UID`/`CONTAINER_GID`)
+- ✅ **Passwords solo via variables de entorno** (nunca hardcodeados)
+- ✅ **SSL/TLS automático** via tu reverse proxy (Dokploy, Coolify, Traefik, Caddy, Nginx)
+- ✅ **Autenticación obligatoria** en code-server y OpenCode Server (si configuras passwords)
+- ✅ **Volúmenes aislados** por despliegue/usuario
+- ✅ **Supervisord** sin privilegios root, procesos como usuario no-root
+- ✅ **Build args** para UID/GID → imagen se construye con tus IDs exactos
 
-### Tu responsabilidad
+### Tu responsabilidad (Checklist producción)
 
-- 🔐 **Genera passwords únicos y fuertes** para cada despliegue
-- 🔐 **Nunca compartas** `.env` real ni lo subas a Git
-- 🔐 **Rotación periódica** de credenciales (cada 90 días)
-- 🔐 **Firewall:** Solo expón puertos 80/443 (Dokploy maneja el resto)
-- 🔐 **Actualizaciones:** Reconstruye la imagen mensualmente para parches de seguridad
-- 🔐 **Backups:** Configura snapshots del volumen `opencode-home`
+- [ ] **Genera passwords únicos y fuertes** para cada despliegue (`openssl rand -base64 32`)
+- [ ] **Nunca compartas** `.env` real ni lo subas a Git (está en `.gitignore`)
+- [ ] **Usa passwords DIFERENTES** para OpenCode y VS Code
+- [ ] **Rotación periódica** de credenciales (cada 90 días recomendado)
+- [ ] **Firewall:** Solo expón puertos 80/443 (tu reverse proxy maneja el resto)
+- [ ] **Actualizaciones:** Reconstruye la imagen mensualmente para parches de seguridad (`docker compose build --no-cache`)
+- [ ] **Backups:** Configura snapshots del volumen `DOCKER_VOLUME_NAME`
+- [ ] **Monitoreo:** Alertas en healthcheck, uso de CPU/RAM, espacio en disco
+- [ ] **Red:** Usa redes privadas / VPC cuando sea posible
 
-### Endpoints expuestos
+### Endpoints expuestos (solo via reverse proxy con HTTPS)
 
 | Puerto | Servicio | Autenticación | Notas |
 |--------|----------|---------------|-------|
-| 4096 | OpenCode Server | Basic Auth (user/pass) | Solo vía dominio HTTPS |
-| 8080 | code-server | Password | Solo vía dominio HTTPS |
-| 3000 | Preview App | Según tu app | Solo vía dominio HTTPS |
+| `OPENCODE_PORT` | OpenCode Server | Basic Auth (user/pass) | Solo vía dominio HTTPS |
+| `VSCODE_PORT` | code-server | Password | Solo vía dominio HTTPS |
+| `PREVIEW_PORT` | Preview App | Según tu app | Solo vía dominio HTTPS |
 
 ---
 
@@ -437,12 +650,14 @@ El healthcheck verifica `http://localhost:4096/health`. Si falla:
 
 ### Ideas para contribuir
 
-- [ ] Soporte multi-arquitectura (ARM64/AMD64) en Dockerfile
+- [ ] Soporte multi-arquitectura (ARM64/AMD64) en Dockerfile via `docker buildx`
 - [ ] Healthcheck más robusto para code-server
-- [ ] Script de backup/restauración del volumen
-- [ ] Integración con OAuth (GitHub, Google) para code-server
-- [ ] Plantillas de proyectos starter (Next.js, Astro, React, Vue)
+- [ ] Script de backup/restauración del volumen integrado
+- [ ] Integración con OAuth (GitHub, Google, GitLab) para code-server
+- [ ] Plantillas de proyectos starter (Next.js, Astro, React, Vue, Go, Python, Rust)
 - [ ] Documentación en más idiomas
+- [ ] GitHub Action para build y push automático a GHCR/Docker Hub
+- [ ] Soporte para `devcontainer.json` para abrir en GitHub Codespaces local
 
 ---
 
@@ -459,6 +674,8 @@ Ver [LICENSE](LICENSE) para detalles.
 - **[OpenCode](https://opencode.ai)** - Asistente IA para desarrollo
 - **[code-server](https://github.com/coder/code-server)** - VS Code en el navegador
 - **[Dokploy](https://dokploy.com)** - Plataforma de despliegue tipo Heroku self-hosted
+- **[Coolify](https://coolify.io)** - Alternativa open source a Heroku/Vercel/Netlify
+- **[Portainer](https://portainer.io)** - Gestión visual de Docker
 - **[supervisord](http://supervisord.org)** - Gestor de procesos
 - **Inspiración:** Tutorial original en [El Blog del Dev](https://elblogdeldev.es/opencode-vscode-docker-dokploy)
 
@@ -466,9 +683,8 @@ Ver [LICENSE](LICENSE) para detalles.
 
 ## 📞 Soporte
 
-- **Issues:** [GitHub Issues](https://github.com/mauricioandre10-ctrl/opencode-browser-control/issues)
-- **Discusiones:** [GitHub Discussions](https://github.com/mauricioandre10-ctrl/opencode-browser-control/discussions)
-- **Blog:** [El Blog del Dev](https://elblogdeldev.es)
+- **Issues:** [GitHub Issues](https://github.com/TU_USUARIO/opencode-browser-control/issues)
+- **Discusiones:** [GitHub Discussions](https://github.com/TU_USUARIO/opencode-browser-control/discussions)
 
 ---
 

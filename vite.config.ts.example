@@ -1,0 +1,67 @@
+// vite.config.ts.example - Configuración de ejemplo para Vite (Next.js usa next.config.js)
+// Copia este archivo a vite.config.ts en TU PROYECTO (no en este repo)
+// Esto permite que el preview en vivo funcione correctamente desde VS Code Web
+
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  // IMPORTANTE: Escuchar en todas las interfaces (necesario en Docker)
+  server: {
+    host: true,           // Equivale a 0.0.0.0
+    port: 3000,           // Debe coincidir con PREVIEW_PORT (default: 3000)
+
+    // Configuración de Hot Module Replacement (HMR) para funcionar detrás de reverse proxy
+    hmr: {
+      // Tu dominio de preview en producción (configura en tu reverse proxy / Dokploy)
+      host: 'preview.tudominio.com',
+      // Protocolo WebSocket seguro (wss://) porque el sitio usa HTTPS
+      protocol: 'wss',
+      // Puerto cliente 443 (HTTPS estándar) - el reverse proxy termina SSL
+      clientPort: 443,
+    },
+
+    // Hosts permitidos para el servidor de desarrollo
+    // Evita bloqueos por "Invalid Host header" al acceder via dominio
+    allowedHosts: [
+      'preview.tudominio.com',    // Tu dominio de preview en producción
+      'localhost',                // Desarrollo local
+      '127.0.0.1',                // Desarrollo local alternativo
+      // Añade aquí tus dominios de preview adicionales si los tienes:
+      // 'preview-staging.tudominio.com',
+      // 'preview-feature.tudominio.com',
+    ],
+
+    // Opcional: Proxy para API backend durante desarrollo
+    // proxy: {
+    //   '/api': {
+    //     target: 'http://localhost:4000',
+    //     changeOrigin: true,
+    //   },
+    // },
+  },
+
+  // Optimizaciones de build (opcional)
+  // build: {
+  //   outDir: 'dist',
+  //   sourcemap: true,
+  //   rollupOptions: {
+  //     output: {
+  //       manualChunks: {
+  //         vendor: ['react', 'react-dom'],
+  //       },
+  //     },
+  //   },
+  // },
+
+  // Plugins (ejemplo para React)
+  // plugins: [
+  //   react(),
+  // ],
+
+  // Resolve aliases (opcional)
+  // resolve: {
+  //   alias: {
+  //     '@': '/src',
+  //   },
+  // },
+});
