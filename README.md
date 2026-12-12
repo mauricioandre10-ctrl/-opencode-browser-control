@@ -171,6 +171,8 @@ Este proyecto funciona con **cualquier orquestador Docker**. Elige el tuyo:
 
 ### Opción A: Dokploy (Recomendado - más fácil)
 
+> **Nota:** En Dokploy **NO usas el `docker-compose.yml`** para configurar puertos ni volúmenes. La UI de Dokploy maneja todo.
+
 1. **Prepara tu repo en GitHub/GitLab:**
    ```bash
    git init
@@ -195,46 +197,68 @@ Este proyecto funciona con **cualquier orquestador Docker**. Elige el tuyo:
    | `CONTAINER_UID` | `1000` | `id -u` en tu servidor |
    | `CONTAINER_GID` | `1000` | `id -g` en tu servidor |
    | `TZ` | `Europe/Madrid` | Tu zona horaria |
+   | `OPENCODE_PORT` | `4096` | Puerto interno OpenCode (default) |
+   | `VSCODE_PORT` | `8080` | Puerto interno code-server (default) |
+   | `PREVIEW_PORT` | `3000` | Puerto interno Preview (default) |
+   | `DOCKER_VOLUME_NAME` | `opencode-data` | Nombre del volumen (el que quieras) |
+   | `CONTAINER_HOME` | `/home/opencode` | Directorio donde montar el volumen |
 
 4. **Volumen Persistente:**
-   - **Volumes** → **Create Volume** → Name: `opencode-data` (o el valor de `DOCKER_VOLUME_NAME`)
+   - **Volumes** → **Create Volume** → Name: `opencode-data` (o tu `DOCKER_VOLUME_NAME`)
    - En el Service → **Volumes** → Add: Source `opencode-data` → Target `/home/opencode` (o `$CONTAINER_HOME`)
 
-5. **Dominios (Ingress):**
-   | Dominio | Puerto | Servicio |
-   |---------|--------|----------|
-   | `opencode.tudominio.com` | `OPENCODE_PORT` (4096) | OpenCode Server |
-   | `vscode.tudominio.com` | `VSCODE_PORT` (8080) | code-server |
-   | `preview.tudominio.com` | `PREVIEW_PORT` (3000) | Tu App |
+5. **Dominios (Ingress) - Aquí configuras los puertos EXTERNOS:**
+   | Dominio | Puerto Interno (Container Port) | Servicio |
+   |---------|--------------------------------|----------|
+   | `opencode.tudominio.com` | `4096` (valor de `OPENCODE_PORT`) | OpenCode Server |
+   | `vscode.tudominio.com` | `8080` (valor de `VSCODE_PORT`) | code-server |
+   | `preview.tudominio.com` | `3000` (valor de `PREVIEW_PORT`) | Tu App |
 
-   Dokploy configura **SSL automático (Let's Encrypt)**.
+   > En Dokploy: **Domains → Add Domain** → pones el dominio y el **Container Port** (puerto interno). Dokploy hace el mapeo y SSL automático (Let's Encrypt).
 
 6. **Deploy** → **Deploy Now** → ¡Listo!
 
-### Opción B: Coolify
+### Opción B: EasyPanel
 
-1. En Coolify: **New Resource** → **Docker Compose** o **Docker Image**
+> **Similar a Dokploy:** UI web para gestionar Docker. **NO usas docker-compose.yml para puertos.**
+
+1. En EasyPanel: **Services** → **Create Service** → **Docker Image** / **Git Repository**
 2. Conecta tu repo Git
-3. En **Environment Variables**: añade las mismas variables que arriba
-4. En **Volumes**: crea volume `opencode-data` → mount path `/home/opencode`
-5. En **Ports**: expón los 3 puertos y configura dominios en **Domains**
+3. **Environment Variables**: mismas variables que Dokploy (ver tabla arriba)
+4. **Volumes**: Create Volume → Name: `opencode-data` → Mount Path: `/home/opencode`
+5. **Ports/Domains**: Añade los 3 puertos internos (4096, 8080, 3000) y asigna dominios
 6. **Deploy**
 
-### Opción C: Portainer
+### Opción C: Coolify
 
-1. **Stacks** → **Add Stack** → **Web editor** o **Repository**
-2. Pega el contenido de `docker-compose.yml` (o apunta a tu repo)
-3. En **Environment variables**: carga tu `.env` o añade variables una a una
-4. **Deploy the stack**
+1. En Coolify: **New Resource** → **Docker Image** (recomendado) o **Docker Compose**
+2. Conecta tu repo Git
+3. **Environment Variables**: mismas variables que arriba
+4. **Volumes**: Create Volume → Name: `opencode-data` → Mount Path: `/home/opencode`
+5. **Ports**: Expón los 3 puertos internos → configura dominios en **Domains**
+6. **Deploy**
 
-### Opción D: Kubernetes / Docker Swarm / Nomad
+### Opción D: Portainer
+
+> **Portainer SÍ puede usar `docker-compose.yml`** (Stacks), pero para puertos en producción es mejor usar la UI.
+
+1. **Stacks** → **Add Stack** → **Repository** (apunta a tu repo) o **Web editor**
+2. Si usas **Repository**: Portainer lee el `docker-compose.yml` pero **ignora la sección `ports:` en producción** si configuras los puertos en la UI del servicio.
+3. **Environment variables**: carga tu `.env` o añade variables una a una
+4. En el servicio → **Ports**: mapea los puertos internos (4096, 8080, 3000) a puertos del host o usa **Networks** + reverse proxy externo
+5. **Deploy the stack**
+
+### Opción E: Kubernetes / Docker Swarm / Nomad / ECS
 
 Convierte el `docker-compose.yml` a manifests de tu orquestador:
-- **Kompose:** `kompose convert -f docker-compose.yml`
-- **Docker Swarm:** `docker stack deploy -c docker-compose.yml opencode`
-- Adapta variables, volúmenes (PVC), ingress según tu plataforma.
+- **Kompose:** `kompose convert -f docker-compose.yml` (genera Deployment, Service, PVC, etc.)
+- **Docker Swarm:** `docker stack deploy -c docker-compose.yml opencode` (usa el compose directamente)
+- **En TODOS:** Configuras puertos/ingress en la plataforma, NO en el compose.
+- Adapta variables (ConfigMap/Secret), volúmenes (PVC), ingress según tu plataforma.
 
-### Opción E: Docker Compose en VPS (Simple)
+### Opción F: Docker Compose en VPS (Simple / Sin panel)
+
+> **Aquí SÍ usas el `docker-compose.yml` completo con su sección `ports:`.**
 
 ```bash
 # En tu servidor
@@ -244,8 +268,8 @@ cp .env.example .env
 nano .env  # Configura TUS valores
 docker compose --env-file .env up -d --build
 
-# Configura reverse proxy (Nginx, Caddy, Traefik) apuntando a los 3 puertos
-# Con SSL (Let's Encrypt recomendado)
+# Configura reverse proxy (Nginx, Caddy, Traefik) apuntando a localhost:4096, localhost:8080, localhost:3000
+# Con SSL (Let's Encrypt recomendado via Caddy/Traefik/Nginx Proxy Manager)
 ```
 
 ---
@@ -262,16 +286,26 @@ docker compose --env-file .env up -d --build
 | `OPENCODE_SERVER_PASSWORD` | Password API OpenCode (mín 16 chars) | `K9#mP2$xL5@vB8!w` | `openssl rand -base64 32` |
 | `VSCODE_PASSWORD` | Password VS Code Web + sudo (mín 16 chars) | `Q4$nR7&zT1*eY3@u` | `openssl rand -base64 32` **(DIFERENTE)** |
 
-### Configuración de Puertos
+### Configuración de Puertos (Internos del Contenedor)
 
 | Variable | Default | Descripción |
 |----------|---------|-------------|
-| `OPENCODE_PORT` | `4096` | Puerto OpenCode Server |
-| `VSCODE_PORT` | `8080` | Puerto code-server (VS Code Web) |
-| `PREVIEW_PORT` | `3000` | Puerto Preview App |
+| `OPENCODE_PORT` | `4096` | Puerto donde OpenCode Server escucha **dentro del contenedor** |
+| `VSCODE_PORT` | `8080` | Puerto donde code-server escucha **dentro del contenedor** |
+| `PREVIEW_PORT` | `3000` | Puerto donde tu app (Next.js, Vite, etc.) escucha **dentro del contenedor** |
 
-> **Importante:** Si cambias estos puertos, también actualízalos en:
-> - Tu reverse proxy / ingress (Dokploy, Traefik, Nginx, etc.)
+> **⚠️ DIFERENCIA CLAVE: Desarrollo Local vs Producción**
+>
+> | Entorno | Cómo se mapean los puertos |
+> |---------|---------------------------|
+> | **Docker Compose (Local)** | Se usa la sección `ports:` del `docker-compose.yml` → mapea `puerto_host:puerto_contenedor`. **SÍ necesitas configurar los puertos aquí.** |
+> | **Dokploy / EasyPanel / Coolify / Portainer / Kubernetes** | **NO uses el `docker-compose.yml` para puertos.** Configuras los puertos en la **UI de la plataforma** (Ingress/Ports/Domains). La plataforma hace el mapeo automático. |
+> | **Docker Swarm / Nomad / ECS** | Configuras puertos en el manifest/stack de la plataforma, no en docker-compose. |
+>
+> **En TODOS los casos:** Las variables `OPENCODE_PORT`, `VSCODE_PORT`, `PREVIEW_PORT` **siguen siendo necesarias** porque los servicios dentro del contenedor (OpenCode, code-server, tu app) necesitan saber en qué puerto escuchar internamente.
+>
+> **Si cambias estos puertos:** Actualízalos en:
+> - Tu reverse proxy / ingress (Dokploy, EasyPanel, Traefik, Nginx, etc.) → apunta al puerto interno correspondiente
 > - `allowedDevOrigins` / `allowedHosts` de tu app (ver sección abajo)
 
 ### Configuración de Usuario y Permisos (Crítico para volúmenes)

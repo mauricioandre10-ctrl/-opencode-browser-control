@@ -45,6 +45,12 @@ services:
       # Opcional: Socket de Docker para Docker-in-Docker (descomenta si necesitas)
       # - /var/run/docker.sock:/var/run/docker.sock
     ports:
+      # ⚠️ SOLO PARA DESARROLLO LOCAL (docker compose up)
+      # En producción (Dokploy, EasyPanel, Coolify, Portainer, K8s, Swarm):
+      #   - NO uses esta sección ports
+      #   - Configura puertos en la UI de la plataforma (Ingress/Ports/Domains)
+      #   - Las variables OPENCODE_PORT, VSCODE_PORT, PREVIEW_PORT siguen siendo
+      #     necesarias para que los servicios sepan en qué puerto escuchar INTERNAMENTE
       # OpenCode Server (API IA)
       - "${OPENCODE_PORT:-4096}:${OPENCODE_PORT:-4096}"
       # code-server (VS Code Web)
