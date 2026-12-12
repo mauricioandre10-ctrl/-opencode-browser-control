@@ -1,0 +1,45 @@
+/** @type {import('next').NextConfig} */
+// next.config.js.example - Configuración de ejemplo para Next.js
+// Copia este archivo a next.config.js en TU PROYECTO (no en este repo)
+// Esto permite que el preview en vivo funcione correctamente desde VS Code Web
+
+const nextConfig = {
+  // IMPORTANTE: Permitir orígenes de desarrollo para Hot Reload
+  // Reemplaza 'preview.tudominio.com' con TU dominio real de preview
+  // Puedes añadir múltiples orígenes si usas varios subdominios
+  allowedDevOrigins: [
+    'preview.tudominio.com',        // Tu dominio de preview en Dokploy
+    'localhost:3000',               // Desarrollo local
+    '127.0.0.1:3000',               // Desarrollo local alternativo
+    // Añade aquí tus dominios de preview adicionales si los tienes
+    // 'preview-staging.tudominio.com',
+    // 'preview-feature.tudominio.com',
+  ],
+
+  // Configuración recomendada para desarrollo en contenedor
+  // output: 'standalone',  // Para producción con Docker multi-stage
+
+  // Optimizaciones de imágenes (opcional)
+  // images: {
+  //   remotePatterns: [
+  //     {
+  //       protocol: 'https',
+  //       hostname: '**.tudominio.com',
+  //     },
+  //   ],
+  // },
+
+  // Experimental: Turbopack para builds más rápidos (Next.js 15+)
+  // experimental: {
+  //   turbo: {
+  //     rules: {
+  //       '*.svg': {
+  //         loaders: ['@svgr/webpack'],
+  //         as: '*.js',
+  //       },
+  //     },
+  //   },
+  // },
+};
+
+module.exports = nextConfig;

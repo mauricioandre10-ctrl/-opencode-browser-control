@@ -1,0 +1,70 @@
+# docker-compose.yml - Para desarrollo y testing LOCAL únicamente
+# ⚠️ NO usar en producción. Para producción usar Dokploy, Portainer, Kubernetes, etc.
+# Uso: docker compose --env-file .env up -d --build
+
+services:
+  opencode-browser-control:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: opencode-browser-control
+    restart: unless-stopped
+    user: "1000:1000"  # Mapea a tu usuario local para permisos de archivos
+    environment:
+      # Credenciales (leídas desde .env)
+      - OPENCODE_SERVER_USERNAME=${OPENCODE_SERVER_USERNAME}
+      - OPENCODE_SERVER_PASSWORD=${OPENCODE_SERVER_PASSWORD}
+      - VSCODE_PASSWORD=${VSCODE_PASSWORD}
+      # Configuración adicional
+      - TZ=${TZ:-Europe/Madrid}
+    volumes:
+      # Volumen persistente para /home/opencode (proyectos, config, extensiones)
+      - ${HOST_VOLUME_PATH:-./data/opencode-home}:/home/opencode
+      # Montar el socket de Docker si quieres usar Docker dentro del contenedor (opcional)
+      # - /var/run/docker.sock:/var/run/docker.sock
+    ports:
+      # OpenCode Server (API IA)
+      - "4096:4096"
+      # code-server (VS Code Web)
+      - "8080:8080"
+      # Preview (puerto por defecto para Next.js, Vite, etc.)
+      - "3000:3000"
+    networks:
+      - opencode-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4096/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # Opcional: Proxy reverso local con Traefik (para probar dominios locales)
+  # Descomenta si quieres probar con dominios tipo opencode.localhost
+  # traefik:
+  #   image: traefik:v3.0
+  #   container_name: opencode-traefik
+  #   restart: unless-stopped
+  #   command:
+  #     - --api.insecure=true
+  #     - --providers.docker=true
+  #     - --providers.docker.exposedbydefault=false
+  #     - --entrypoints.web.address=:80
+  #   ports:
+  #     - "80:80"
+  #     - "8081:8080"  # Dashboard Traefik
+  #   volumes:
+  #     - /var/run/docker.sock:/var/run/docker.sock:ro
+  #   networks:
+  #     - opencode-network
+  #   labels:
+  #     - traefik.enable=true
+
+networks:
+  opencode-network:
+    driver: bridge
+    name: opencode-network
+
+# Volumen nombrado (alternativa a bind mount)
+# volumes:
+#   opencode-home:
+#     driver: local
